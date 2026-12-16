@@ -1,58 +1,282 @@
-# Homelab / Self-hosted Projects
+# 🎮 RPG Hero Chronicles
 
-Монорепо с сервисами домашнего сервера: музыкальный стек, трекер задач,
-Telegram-боты, Nextcloud, GitLab CI и LLM-инфраструктура.
+> A self-hosted gamified productivity system that turns daily disciplines, finances, and career goals into an RPG campaign — powered by a private AI assistant, CalDAV sync to Nextcloud, and Grafana observability.
 
-> ⚠️ Все секреты вынесены в `.env`-файлы (в репозитории лежат только
-> `.env.example` с заглушками `CHANGE_ME`). Перед запуском скопируйте
-> пример и заполните своими значениями. Токены ботов и пароли, которые
-> когда-либо были в этом репозитории, считаются скомпрометированными —
-> перевыпустите их.
+![RPG Hero Chronicles — Main Dashboard](docs/screenshots/rpg-hero-chronicles.png)
+<!-- СКРИН 1: десктоп, полный дашборд RPG Hero Chronicles (общая статистика + качества + дисциплины + тренд XP) -->
+*Fig. 1 — Main dashboard: total XP, hero level, completion stats, streaks, and per-discipline progress.*
 
-## Структура
+---
 
-| Директория   | Описание                                                        |
-|--------------|-----------------------------------------------------------------|
-| `tasks/`     | Трекер задач «RPG»: FastAPI + PostgreSQL, CalDAV-синхронизация с Nextcloud, AI-ассистент (`assistant/`), ntfy-уведомления, Grafana |
-| `navidrome/` | Музыкальный стек: Navidrome, Lidarr, Prowlarr, qBittorrent, slskd |
-| `bots/`      | Telegram-боты: tgbot, navi-ai (плейлисты), tradingNews, trade, upwork-монитор |
-| `nc/`        | Nextcloud (Docker + Apache SSL)                                 |
-| `gitlab/`    | GitLab CE + nginx, CI-агенты                                    |
-| `ollama/`    | Ollama + Open WebUI, сетевые ограничения                        |
+## What is this?
 
-## Быстрый старт
+**RPG Hero Chronicles** is a personal operating system for self-discipline and career execution. Every task you complete in [Nextcloud Tasks](https://github.com/nextcloud/tasks) becomes XP. Every missed deadline becomes a penalty. Streaks, levels, attributes, and "boss gates" turn a boring to-do list into a game you actually want to win.
 
-Каждый сервис — самостоятельный docker-compose проект:
+The system was built to run a real 8-week career sprint (job search + finances + daily habits) end-to-end, and it's designed to be reusable for any long-term personal campaign.
 
-```bash
-cd tasks
-cp .env.example .env        # заполнить свои значения
-docker compose up -d
+**Core principles:**
+
+- 🏠 **Self-hosted, no SaaS** — Postgres, Grafana, ntfy, Ollama all run in Docker Compose on a single host.
+- 🤖 **AI as the interface** — talk to your system in natural language via push notifications; an LLM parses commands, decomposes goals, classifies expenses, and writes daily briefings.
+- 📊 **Data-driven honesty** — briefings are generated from real DB metrics with anti-hallucination prompts; dashboards reflect actual progress, not vibes.
+- 🔄 **Closed loop** — notification → command → task in calendar → sync → XP → dashboard → next briefing.
+
+---
+
+## Screenshots
+
+### Desktop — RPG Hero Chronicles
+
+![Dashboard overview: XP, level, streaks, completion rate](docs/screenshots/hero-overview.png)
+<!-- СКРИН 2: десктоп, верхняя часть "ОБЩАЯ СТАТИСТИКА" -->
+*Fig. 2 — Global stats: 37,839 XP, Level 38, 2,333 completed tasks, 237-day streak, 11.5% completion rate.*
+
+![Attribute progression and level gauges](docs/screenshots/attributes.png)
+<!-- СКРИН 3: десктоп, "Прогресс качеств" + "До следующего уровня" -->
+*Fig. 3 — Character attributes (strength, endurance, flexibility, speed, agility) with progress toward the next level.*
+
+### Desktop — Running Analytics
+
+![Running analytics: distance, pace, records](docs/screenshots/running-analytics.png)
+<!-- СКРИН 4: десктоп, дашборд Running Analytics -->
+*Fig. 4 — Auto-generated running analytics: 272.5 km total, 53 workouts, avg pace 7:36/km, longest run 10.79 km.*
+
+### Mobile
+
+![Mobile view: streaks and completion rate](docs/screenshots/mobile-hero.png)
+<!-- СКРИН 5: мобильный, стрики + completion rate + качества -->
+*Fig. 5 — Mobile-optimized dashboards for on-the-go progress checks.*
+
+![Mobile view: discipline progress and XP trend](docs/screenshots/mobile-disciplines.png)
+<!-- СКРИН 6: мобильный, панель дисциплин + тренд XP -->
+*Fig. 6 — Per-discipline progress bars and daily XP trend.*
+
+---
+
+## Architecture
+
+```text
+┌───────────────────────────── Docker Compose ─────────────────────────────┐
+│                                                                          │
+│  ┌────────────┐  ┌──────────────┐  ┌──────────────┐                      │
+│  │  postgres  │◄─┤  rpg-worker  │  │     ntfy     │  :2586               │
+│  │   :5432    │  │ sync + AI    │  │  push broker │                      │
+│  │            │  │ briefings    │  │              │                      │
+│  └───────────┘  └──────▲───────┘  └──────▲───────┘                      │
+│        │                │                 │ SSE                          │
+│  ┌─────┴──────┐  ┌──────┴─────────────────┴───────┐                      │
+│  │  grafana   │  │         rpg-assistant          │                      │
+│  │   :3000    │  │  command parser · finance ·    │                      │
+│  │ dashboards │  │  career funnel · goal engine   │                      │
+│  └────────────┘  └──────▲───────────────▲─────────┘                      │
+└─────────────────────────┼───────────────┼────────────────────────────────┘
+                          │               │
+                   ┌──────┴──────┐  ┌─────┴──────────────┐
+                   │   Ollama    │  │     Nextcloud      │
+                   │ qwen2.5:3b  │  │  Tasks (CalDAV)    │
+                   │ qwen2.5:7b  │  │  via external net  │
+                   └─────────────┘  └────────────────────┘
 ```
 
-То же самое для остальных директорий (`navidrome/`, `nc/`, `bots/*`, `ollama/`).
+| Component | Role |
+|---|---|
+| **postgres** | Single source of truth: task history, XP wallet, finances, job funnel, mood log, campaign registry |
+| **rpg-worker** | CalDAV ↔ Postgres sync engine; morning/evening AI briefings; weekly analytics |
+| **rpg-assistant** | Always-on SSE listener on ntfy; parses natural-language commands into DB/calendar actions |
+| **ntfy** | Self-hosted push notification broker |
+| **grafana** | 4 dashboards: Hero Chronicles, Running Analytics, Discipline Stats, Campaign |
+| **Ollama** | Local LLM inference (fast model for parsing, large model for analysis) |
+| **Nextcloud** | Task calendar via CalDAV — the system writes and completes tasks remotely |
 
-## Переменные окружения
+---
 
-Основные группы (полный список — в `.env.example` каждого сервиса):
+## Feature tour
 
-- `NEXTCLOUD_URL`, `NEXTCLOUD_USER`, `NEXTCLOUD_PASS` — доступ к CalDAV/WebDAV
-- `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` — PostgreSQL
-- `BOT_TOKEN` / `TELEGRAM_BOT_TOKEN` — токены Telegram-ботов (@BotFather)
-- `NTFY_URL`, `NTFY_TOKEN` — push-уведомления
-- `OLLAMA_URL` — локальный LLM
-- `LIDARR_API_KEY`, `NAVIDROME_*` — музыкальный стек
-- `GITLAB_ROOT_PASSWORD` — первичный пароль root GitLab
+### 🧬 Gamification engine
 
-## Публикация
+- **XP & penalties** — every completed task grants XP by difficulty; missed deadlines deduct XP and gold.
+- **Levels & ranks** — 12-level progression curve (`0 → 7500 XP`) with thematic rank titles.
+- **Streaks** — best/current streaks tracked globally and per daily-minimum protocol.
+- **Attributes** — 5 character stats (strength, endurance, flexibility, speed, agility) leveled by discipline category.
 
-Перед первым публичным push рекомендуется выложить историю без секретов:
+### 🤖 AI assistant over ntfy
 
-```bash
-# самый простой способ — одна «чистая» история
-git checkout --orphan clean-main
-git add -A && git commit -m "Initial public release"
-git branch -D main && git mv -f clean-main main 2>/dev/null || git rename-branch clean-main main
+Send a message to your topic; the assistant reacts:
+
+| Command | Action |
+|---|---|
+| `Создай план: <цель>` | LLM decomposes the goal → parent task + subtasks in Nextcloud (`RELATED-TO` hierarchy), each with AI advice |
+| `💸 200 клуб` | Logs an expense; category resolved by synonym map, fallback to LLM classification |
+| `💰 1000 перевод` | Logs income |
+| `баланс 50000` | Sets savings → recalculates D-Day / runway |
+| `аналитика` | Runway + top expenses + LLM financial advice (numbers-only, anti-hallucination) |
+| `отклик CompanyX` / `ответ` / `собес` / `оффер` | Updates job-search funnel in Postgres |
+| `воронка` | Funnel report (7d / 30d) with conversion rate |
+| `минимум` | Creates today's 3-task daily minimum (funnel + English + body) |
+| `настроение 7, сделано: отклик, английский` | Logs mood + closes minimum tasks + updates streak |
+| `Создай ежедневные задачи на N дней, название "..."` | Generates a dated recurring-task series |
+
+### 📉 Finance module
+
+- Transactions + monthly budgets per category (RUB/USD/PHP configurable).
+- Runway calculation: `savings ÷ monthly burn` → concrete **D-Day** shown in every briefing.
+- AI analytics: top categories, 90-day trend, stability advice — strictly grounded in DB numbers.
+
+### 🎯 Campaign engine
+
+Long-horizon goals are modeled as **campaigns**:
+
+```json
+{
+  "campaign": "global-remote",
+  "window": "2026-12-07 → 2027-02-01",
+  "structure": {
+    "act1": "Setup & packaging (11 one-shots)",
+    "act2": "First revenue (3 milestones)",
+    "act3": "Full-time hunt (4 milestones + BOSS gate)",
+    "side": "Certifications, portfolio, documents",
+    "habit": "Daily minimums + weekly reviews (281 instances)"
+  },
+  "xp_total": 2605,
+  "gate": "2027-02-01 — decision A/B/C"
+}
 ```
 
-Либо переписать историю целиком через `git filter-repo`.
+- One-shot quests with hard deadlines; recurring habits expanded day-by-day with unique dated titles.
+- **Boss gates** — binary checkpoints that force an explicit decision (continue / pivot / retreat).
+- Idempotent importer (`import_campaign.py seed|clean`) — no duplicate tasks, safe to re-run.
+
+### 📊 Observability (Grafana)
+
+- **RPG Hero Chronicles** — global stats, attributes, discipline progress, XP trend.
+- **Running Analytics** — distance, pace, weekly/monthly aggregates, top runs, records.
+- **Discipline Stats** — every habit as a goal bar with `ILIKE`-based fuzzy title matching (handles emoji/typos in task names).
+- **Campaign** — days-to-gate, XP, level, funnel stages, mood trend, overdue/open task tables.
+
+---
+
+## Quick start
+
+### 1. Configure
+
+```bash
+cp .env.example .env   # DB creds, Nextcloud CalDAV, Ollama URL, ntfy topic, currency
+```
+
+### 2. Bring up the stack
+
+```bash
+docker compose up -d --build
+```
+
+### 3. Initialize schema
+
+```bash
+docker exec -i rpg_postgres psql -U rpg_user -d rpg_stats < db/schema.sql
+```
+
+### 4. Pull LLM models (once)
+
+```bash
+docker exec rpg_ollama ollama pull qwen2.5:3b
+docker exec rpg_ollama ollama pull qwen2.5:7b
+```
+
+### 5. Seed a campaign (optional)
+
+```bash
+docker exec rpg_assistant python /app/import_campaign.py seed
+```
+
+### 6. Trigger briefings manually
+
+```bash
+docker exec rpg_worker python scripts/analyze_morning.py
+docker exec rpg_worker python scripts/analyze_evening.py
+```
+
+### Required `.env` keys
+
+```ini
+DB_HOST=postgres
+DB_NAME=rpg_stats
+DB_USER=rpg_user
+DB_PASS=change_me
+NEXTCLOUD_URL=https://your-nextcloud.example.com/remote.php/dav/
+NEXTCLOUD_USER=your_user
+NEXTCLOUD_PASS=your_app_password
+OLLAMA_URL=http://ollama:11434
+OLLAMA_MODEL=qwen2.5:7b
+OLLAMA_FAST_MODEL=qwen2.5:3b
+NTFY_URL=http://ntfy:2586
+NTFY_TOPIC=rpg_hero
+FIN_CURRENCY=RUB
+RPG_TZ=Asia/Manila
+```
+
+---
+
+## Project layout
+
+```text
+.
+├── docker-compose.yml
+├── .env.example
+├── db/schema.sql
+├── assistant/              # rpg-assistant image
+│   ├── main.py             # SSE listener + worker thread
+│   ├── command_parser.py   # intent routing (goals / finance / career)
+│   ├── task_manager.py     # CalDAV client (create / complete / hierarchy)
+│   ├── finance_manager.py  # transactions, budgets, runway, AI classify
+│   ├── career_manager.py   # job funnel, daily minimum, mood, D-Day
+│   ├── ai_engine.py        # Ollama wrapper
+│   └── ntfy_listener.py    # SSE consumer (ignores bot-tagged messages)
+├── rpg_system/             # shared modules (worker)
+│   ├── db_manager.py
+│   ├── ai_analyst.py       # morning/evening briefings, stats collector
+│   ├── notifier.py         # ntfy publisher (bot-tagged to avoid loops)
+│   ├── ai_prompts.py
+│   └── scheduler.py
+├── scripts/
+│   ├── analyze_morning.py
+│   ├── analyze_evening.py
+│   ├── generate_weekly_tasks.py
+│   └── import_campaign.py  # campaign importer (seed/clean)
+├── grafana/
+│   ├── provisioning/
+│   └── dashboards/
+└── docs/screenshots/       # images above
+```
+
+---
+
+## Design notes
+
+- **Bot-tagged notifications** — all outbound ntfy messages carry a `bot` tag; the assistant ignores them, preventing feedback loops where the system replies to its own briefings.
+- **Anti-hallucination prompts** — briefing prompts forbid invented numbers and demand citations from the provided stats block; empty data renders as "no data yesterday", never as fake praise.
+- **Fuzzy discipline matching** — dashboards aggregate tasks by `title ILIKE '%отжим%'`-style patterns instead of exact names, so emoji/typos/variations don't break progress bars.
+- **Idempotency everywhere** — campaign importer checks existing titles before creating; recurring tasks are keyed by `task_key:date`.
+- **Header sanitization** — ntfy HTTP headers are ASCII-only; Cyrillic/emoji titles are cleaned or sent via JSON body to avoid `latin-1` encode errors.
+
+---
+
+## Roadmap
+
+- [ ] Weekly review generator (funnel + budget + XP digest every Sunday)
+- [ ] Auto-degrade: tasks failed 3× in a row get halved and re-created
+- [ ] Emergency protocol: 0 completions × 2 days → micro-task + support message
+- [ ] Subscriptions & recurring bills module
+- [ ] Mobile PWA for task completion (currently via Nextcloud app)
+- [ ] Prometheus exporter for system health (watchdog + heartbeat)
+
+---
+
+## License
+
+MIT — use it, fork it, gamify your own life.
+
+---
+
+<p align="center">
+  <sub>Built with Docker Compose · PostgreSQL · Grafana · ntfy · Ollama · Nextcloud · Python 3.11</sub>
+</p>
