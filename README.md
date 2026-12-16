@@ -62,7 +62,7 @@ The system was built to run a real 8-week career sprint (job search + finances +
 │  │  postgres  │◄─┤  rpg-worker  │  │     ntfy     │  :2586               │
 │  │   :5432    │  │ sync + AI    │  │  push broker │                      │
 │  │            │  │ briefings    │  │              │                      │
-│  └───────────┘  └──────▲───────┘  └──────▲───────┘                      │
+│  └─────▲──────┘  └──────▲───────┘  └──────▲───────┘                      │
 │        │                │                 │ SSE                          │
 │  ┌─────┴──────┐  ┌──────┴─────────────────┴───────┐                      │
 │  │  grafana   │  │         rpg-assistant          │                      │
@@ -86,7 +86,8 @@ The system was built to run a real 8-week career sprint (job search + finances +
 | **ntfy** | Self-hosted push notification broker |
 | **grafana** | 4 dashboards: Hero Chronicles, Running Analytics, Discipline Stats, Campaign |
 | **Ollama** | Local LLM inference (fast model for parsing, large model for analysis) |
-| **Nextcloud** | Task calendar via CalDAV — the system writes and completes tasks remotely |
+| **Nextcloud** | Task calendar via CalDAV — requires the **Tasks** app; the system writes and completes tasks remotely |
+| **Android clients** | **tasks.org** (task UI) + **DAVx⁵** (CalDAV sync adapter) — see [Client setup](#client-setup) |
 
 ---
 
@@ -216,6 +217,40 @@ RPG_TZ=Asia/Manila
 
 ---
 
+## Client setup
+
+The RPG engine talks to Nextcloud over **CalDAV** and stores everything as `VTODO` items in a calendar named `задачи`. For the loop to close (create → complete on phone → sync → XP), three client-side pieces are required.
+
+### Nextcloud server — Tasks app (required)
+
+Install the **Tasks** app from the Nextcloud App Store:
+
+1. Log in as admin → **Apps** → search **"Tasks"** → **Download and enable**.
+2. The app exposes the CalDAV `VTODO` calendars in the web UI; without it the `задачи` calendar exists but is invisible in the browser.
+3. Confirm the calendar `задачи` exists (create it in the Tasks app if missing) — the assistant and worker target it by name.
+
+### Android — tasks.org + DAVx⁵ (required for mobile)
+
+| App | Role | Install |
+|---|---|---|
+| **DAVx⁵** | CalDAV/CardDAV sync adapter for Android; bridges Nextcloud calendars to the OS | F-Droid or Play Store |
+| **tasks.org** | Open-source task manager; reads/writes the synced CalDAV list | F-Droid or Play Store |
+
+Setup order matters:
+
+1. **DAVx⁵** → *Add account* → *Login with URL and username* → base URL `https://your-nextcloud.example.com/remote.php/dav/` + your Nextcloud user/app-password.
+2. Grant calendar permissions; enable the **`задачи`** calendar for sync; set a sync interval (e.g. 15 min).
+3. **tasks.org** → *Settings → Synchronization → Add CalDAV list* → pick the DAVx⁵ account and the `задачи` list.
+4. Complete tasks on the phone. The worker picks up completions on its next sync and awards XP / updates streaks.
+
+> ⚠️ Without **DAVx⁵**, tasks.org cannot see Nextcloud calendars at all. Without the **Tasks** app, the Nextcloud web UI shows no tasks. Both are mandatory parts of the closed loop, not optional extras.
+
+### Other clients
+
+Any CalDAV-capable client works (iOS Reminders via a CalDAV account, Thunderbird, Evolution) as long as it points at the same `задачи` calendar.
+
+---
+
 ## Project layout
 
 ```text
@@ -257,6 +292,7 @@ RPG_TZ=Asia/Manila
 - **Fuzzy discipline matching** — dashboards aggregate tasks by `title ILIKE '%отжим%'`-style patterns instead of exact names, so emoji/typos/variations don't break progress bars.
 - **Idempotency everywhere** — campaign importer checks existing titles before creating; recurring tasks are keyed by `task_key:date`.
 - **Header sanitization** — ntfy HTTP headers are ASCII-only; Cyrillic/emoji titles are cleaned or sent via JSON body to avoid `latin-1` encode errors.
+- **Single calendar contract** — every component (assistant, worker, tasks.org, web UI) reads/writes the same `задачи` CalDAV calendar, so mobile completions and AI-created tasks never diverge.
 
 ---
 
@@ -266,7 +302,7 @@ RPG_TZ=Asia/Manila
 - [ ] Auto-degrade: tasks failed 3× in a row get halved and re-created
 - [ ] Emergency protocol: 0 completions × 2 days → micro-task + support message
 - [ ] Subscriptions & recurring bills module
-- [ ] Mobile PWA for task completion (currently via Nextcloud app)
+- [ ] Mobile PWA for task completion (currently via tasks.org + DAVx⁵)
 - [ ] Prometheus exporter for system health (watchdog + heartbeat)
 
 ---
@@ -278,5 +314,5 @@ MIT — use it, fork it, gamify your own life.
 ---
 
 <p align="center">
-  <sub>Built with Docker Compose · PostgreSQL · Grafana · ntfy · Ollama · Nextcloud · Python 3.11</sub>
+  <sub>Built with Docker Compose · PostgreSQL · Grafana · ntfy · Ollama · Nextcloud Tasks · tasks.org · DAVx⁵ · Python 3.11</sub>
 </p>
