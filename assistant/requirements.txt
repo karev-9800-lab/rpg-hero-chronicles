@@ -1,0 +1,7 @@
+caldav
+vobject
+requests
+psycopg2-binary
+python-dotenv
+tenacity
+urllib3
