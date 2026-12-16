@@ -43,11 +43,11 @@ The system was built to run a real 8-week career sprint (job search + finances +
 
 ### Mobile
 
-![Mobile view: streaks and completion rate](docs/screenshots/mobile-hero.jpg)
+![Mobile view: streaks and completion rate](docs/screenshots/mobile-hero.png)
 <!-- СКРИН 5: мобильный, стрики + completion rate + качества -->
 *Fig. 5 — Mobile-optimized dashboards for on-the-go progress checks.*
 
-![Mobile view: discipline progress and XP trend](docs/screenshots/mobile-disciplines.jpg)
+![Mobile view: discipline progress and XP trend](docs/screenshots/mobile-disciplines.png)
 <!-- СКРИН 6: мобильный, панель дисциплин + тренд XP -->
 *Fig. 6 — Per-discipline progress bars and daily XP trend.*
 
