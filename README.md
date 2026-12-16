@@ -43,7 +43,7 @@ The system was built to run a real 8-week career sprint (job search + finances +
 
 ### Mobile
 
-![Mobile view: streaks and completion rate](docs/screenshots/mobile-hero.jpg)
+<img src="docs/screenshots/mobile-hero.jpg" alt="Mobile view: streaks and completion rate" width="300">
 <!-- СКРИН 5: мобильный, стрики + completion rate + качества -->
 *Fig. 5 — Mobile-optimized dashboards for on-the-go progress checks.*
 
