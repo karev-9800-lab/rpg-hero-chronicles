@@ -4,9 +4,12 @@ datasources:
     type: postgres
     uid: psql
     url: postgres:5432
-    database: ${DB_NAME}
-    user: ${DB_USER}
-    secureJsonData: { password: ${POSTGRES_PASSWORD} }
-    jsonData: { sslmode: disable, postgresVersion: 1600 }
+    database: rpg_stats
+    user: rpg_user
+    secureJsonData:
+      password: "${POSTGRES_PASSWORD}"
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
     isDefault: true
     editable: true

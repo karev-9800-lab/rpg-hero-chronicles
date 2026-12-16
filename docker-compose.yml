@@ -26,14 +26,24 @@ services:
     networks: [rpg]
 
   ntfy:
-    image: binwiederhier/ntfy:latest
+    image: binwiederhier/ntfy:v2.38.3
     container_name: rpg_ntfy
     restart: unless-stopped
-    command: serve --http-listen=:2586
+    command: ["serve"]
+    environment:
+      - NTFY_LISTEN_HTTP=:2586
+      - NTFY_BASE_URL=http://ntfy:2586
+      - NTFY_CACHE_FILE=/var/cache/ntfy/cache.db
+      - NTFY_AUTH_FILE=/var/cache/ntfy/auth.db
+      - NTFY_AUTH_DEFAULT_ACCESS=deny-all
+      - NTFY_UPSTREAM_BASE_URL=https://ntfy.sh
+    volumes:
+      - ntfy_cache:/var/cache/ntfy
+      - ntfy_etc:/etc/ntfy
     networks: [rpg]
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:latest
     container_name: rpg_grafana
     restart: unless-stopped
     depends_on:
@@ -78,6 +88,8 @@ volumes:
   pgdata:
   grafana:
   ollama:
+  ntfy_cache:
+  ntfy_etc:
 
 networks:
   rpg:
